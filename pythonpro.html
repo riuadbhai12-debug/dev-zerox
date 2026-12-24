@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>com.my.PYTHON — Admin Panel</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: #0b1120; color: #e2e8f0; padding: 20px; }
+    .wrap { max-width: 1100px; margin: 0 auto; display: grid; gap: 18px; }
+    .card { background: #111827; border: 1px solid #1f2937; border-radius: 14px; padding: 18px; }
+    h1, h2, h3 { margin: 0 0 12px; color: #f8fafc; }
+    .muted { color: #94a3b8; font-size: 13px; margin: 0 0 12px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+    label { display: block; font-size: 12px; color: #cbd5e1; margin-bottom: 5px; }
+    input, select, button { width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid #334155; background: #0f172a; color: #f8fafc; font-size: 14px; }
+    button { background: #2563eb; border: none; font-weight: 600; cursor: pointer; }
+    button:hover { background: #1d4ed8; }
+    button.danger { background: #dc2626; }
+    button.danger:hover { background: #b91c1c; }
+    button.secondary { background: #334155; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .row > * { flex: 1 1 140px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 13px; }
+    th, td { border-bottom: 1px solid #1f2937; padding: 10px 8px; text-align: left; vertical-align: top; }
+    .pill { display: inline-block; padding: 3px 8px; border-radius: 999px; font-size: 11px; background: #1e293b; color: #93c5fd; }
+    .toast { position: fixed; right: 16px; bottom: 16px; background: #0f172a; border: 1px solid #3b82f6; color: #fff; padding: 12px 16px; border-radius: 10px; display: none; z-index: 9999; max-width: 360px; word-break: break-word; }
+    .toast.err { border-color: #ef4444; background: #2a0d12; color: #fecaca; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; word-break: break-all; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <h1>Admin Panel <span class="pill mono">com.my.PYTHON</span></h1>
+      <p class="muted">Firebase Realtime Database দিয়ে App Config, Redirect Link, Access Keys, Unlimited Switches এবং Phones Command কন্ট্রোল করুন।</p>
+      <div id="dbStatus" class="pill">DB: connecting...</div>
+    </div>
+
+    <!-- 1. App Config & Redirect URL -->
+    <div class="card">
+      <h2>1. App Config & Website Redirect Link</h2>
+      <div class="grid">
+        <div>
+          <label>App Name</label>
+          <input id="cfgAppName" placeholder="PYTHON Root" />
+        </div>
+        <div>
+          <label>Website Redirect Base URL (খালি রাখলে অ্যাপে "Not ready yet")</label>
+          <input id="cfgRedirectUrl" placeholder="https://your-site.com/panel" />
+        </div>
+        <div>
+          <label>Activated Text</label>
+          <input id="cfgActivatedText" placeholder="Activated" />
+        </div>
+      </div>
+      <div class="row" style="margin-top:12px;">
+        <button id="btnSaveCfg" type="button">Save App Config</button>
+        <button id="btnClearUrl" class="secondary" type="button">Clear Link (Set Not Ready)</button>
+      </div>
+    </div>
+
+    <!-- 2. Key Generator -->
+    <div class="card">
+      <h2>2. Key Generate (Login Keys)</h2>
+      <div class="grid">
+        <div>
+          <label>Prefix / Label</label>
+          <input id="keyPrefix" value="PY" />
+        </div>
+        <div>
+          <label>Days Valid</label>
+          <input id="keyDays" type="number" value="30" />
+        </div>
+        <div style="display:flex;align-items:flex-end;">
+          <button id="btnGenKey" type="button">Generate & Save Key</button>
+        </div>
+      </div>
+      <table>
+        <thead>
+          <tr><th>Key</th><th>Expires</th><th>Status</th><th>Action</th></tr>
+        </thead>
+        <tbody id="keysTable"></tbody>
+      </table>
+    </div>
+
+    <!-- 3. Unlimited Switches (ON / OFF Raw URL + Rename + Root Path) -->
+    <div class="card">
+      <h2>3. Add / Edit Switch (Unlimited)</h2>
+      <div class="grid">
+        <div>
+          <label>Switch ID (ঐচ্ছিক, খালি রাখলে অটো)</label>
+          <input id="swId" placeholder="sw_headshot" />
+        </div>
+        <div>
+          <label>Switch Name (UI-তে দেখাবে)</label>
+          <input id="swTitle" placeholder="Headshot File" />
+        </div>
+        <div>
+          <label>Target Root Directory Path</label>
+          <input id="swPath" placeholder="/data/local/tmp/mod" />
+        </div>
+        <div>
+          <label>Final File Name (Rename হয়ে এই নামে পেস্ট হবে)</label>
+          <input id="swFileName" placeholder="headshot.bin" />
+        </div>
+        <div>
+          <label>ON GitHub Raw URL</label>
+          <input id="swOnUrl" placeholder="https://raw.githubusercontent.com/.../on.bin" />
+        </div>
+        <div>
+          <label>OFF GitHub Raw URL (OFF করলে ডিলিট করে এটি পেস্ট হবে)</label>
+          <input id="swOffUrl" placeholder="https://raw.githubusercontent.com/.../off.bin" />
+        </div>
+      </div>
+      <div class="row" style="margin-top:12px;">
+        <button id="btnSaveSwitch" type="button">Save Switch</button>
+        <button id="btnResetSwitch" class="secondary" type="button">Clear Form</button>
+      </div>
+
+      <h3 style="margin-top:18px;">Saved Switches</h3>
+      <table>
+        <thead>
+          <tr><th>Switch</th><th>Path & Rename</th><th>ON / OFF Raw URL</th><th>Action</th></tr>
+        </thead>
+        <tbody id="switchesTable"></tbody>
+      </table>
+    </div>
+
+    <!-- 4. Connected Phones & Dispatch Command -->
+    <div class="card">
+      <h2>4. Phones & Send Switch Command</h2>
+      <div class="grid">
+        <div>
+          <label>Target Phone Token</label>
+          <select id="phoneSelect"></select>
+        </div>
+        <div>
+          <label>Switch</label>
+          <select id="cmdSwitchSelect"></select>
+        </div>
+        <div>
+          <label>State</label>
+          <select id="cmdState">
+            <option value="ON">ON (Download ON Raw → Rename → Paste)</option>
+            <option value="OFF">OFF (Delete Old → Download OFF Raw → Rename → Paste)</option>
+          </select>
+        </div>
+        <div style="display:flex;align-items:flex-end;">
+          <button id="btnDispatch" type="button">Dispatch Command</button>
+        </div>
+      </div>
+      <table>
+        <thead>
+          <tr><th>Token</th><th>Root / Online</th><th>Last Seen</th><th>States</th></tr>
+        </thead>
+        <tbody id="phonesTable"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+  <script>
+    const firebaseConfig = {
+      apiKey: "AIzaSyDqDBzIM_iLxNxLqC8GGt-ECLEegmCDxsk",
+      authDomain: "munnaxzerox.firebaseapp.com",
+      databaseURL: "https://munnaxzerox-default-rtdb.firebaseio.com",
+      projectId: "munnaxzerox",
+      storageBucket: "munnaxzerox.firebasestorage.app",
+      messagingSenderId: "976915812394",
+      appId: "1:976915812394:web:6aef3bca0bf13243f73353",
+      measurementId: "G-FC954CFJYC"
+    };
+
+    let db = null;
+    let switchesCache = {};
+    let keysCache = {};
+
+    function showToast(msg, isError = false) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.className = isError ? "toast err" : "toast";
+      el.style.display = "block";
+      clearTimeout(window._t);
+      window._t = setTimeout(() => { el.style.display = "none"; }, 3600);
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function sanitizeKeyPath(str) {
+      return String(str || "").trim().replace(/[.#$\[\]/]/g, "_");
+    }
+
+    function initFirebase() {
+      try {
+        if (typeof firebase === "undefined") {
+          document.getElementById("dbStatus").textContent = "DB: SDK blocked/offline";
+          showToast("Firebase SDK লোড হয়নি (ইন্টারনেট বা Ad-block চেক করুন)", true);
+          return false;
+        }
+        if (!firebase.apps.length) {
+          firebase.initializeApp(firebaseConfig);
+        }
+        db = firebase.database();
+
+        db.ref(".info/connected").on("value", (snap) => {
+          const ok = !!snap.val();
+          const badge = document.getElementById("dbStatus");
+          badge.textContent = ok ? "DB: connected" : "DB: disconnected / rules check";
+          badge.style.color = ok ? "#34d399" : "#fbbf24";
+        });
+        return true;
+      } catch (err) {
+        showToast("Firebase init error: " + err.message, true);
+        return false;
+      }
+    }
+
+    function saveAppConfig() {
+      if (!db) return showToast("Database ready নয়", true);
+      const app_name = document.getElementById("cfgAppName").value.trim() || "PYTHON Root";
+      const redirect_base_url = document.getElementById("cfgRedirectUrl").value.trim();
+      const activated_text = document.getElementById("cfgActivatedText").value.trim() || "Activated";
+
+      db.ref("app_config").update({ app_name, redirect_base_url, activated_text })
+        .then(() => showToast("App config saved"))
+        .catch(e => showToast("Save failed: " + e.message, true));
+    }
+
+    function clearRedirectUrl() {
+      if (!db) return showToast("Database ready নয়", true);
+      db.ref("app_config/redirect_base_url").set("")
+        .then(() => {
+          document.getElementById("cfgRedirectUrl").value = "";
+          showToast("Redirect URL cleared (App will show Not ready yet)");
+        })
+        .catch(e => showToast("Clear failed: " + e.message, true));
+    }
+
+    function generateKey() {
+      if (!db) return showToast("Database ready নয়", true);
+      const prefix = sanitizeKeyPath((document.getElementById("keyPrefix").value || "PY").toUpperCase()) || "PY";
+      const days = Math.max(1, parseInt(document.getElementById("keyDays").value, 10) || 30);
+      const rand = Math.random().toString(36).substring(2, 8).toUpperCase();
+      const key = `${prefix}-${rand}`;
+      const expires_at = Date.now() + days * 86400000;
+
+      db.ref("keys/" + key).set({
+        active: true,
+        created_at: Date.now(),
+        expires_at
+      })
+        .then(() => showToast("Generated: " + key))
+        .catch(e => showToast("Key error: " + e.message, true));
+    }
+
+    function resetSwitchForm() {
+      ["swId", "swTitle", "swPath", "swFileName", "swOnUrl", "swOffUrl"].forEach(id => {
+        document.getElementById(id).value = "";
+      });
+    }
+
+    function saveSwitch() {
+      if (!db) return showToast("Database ready নয়", true);
+      let id = sanitizeKeyPath(document.getElementById("swId").value);
+      if (!id) id = "sw_" + Date.now().toString(36);
+
+      const payload = {
+        title: document.getElementById("swTitle").value.trim() || id,
+        target_path: document.getElementById("swPath").value.trim(),
+        file_name: document.getElementById("swFileName").value.trim(),
+        on_raw_url: document.getElementById("swOnUrl").value.trim(),
+        off_raw_url: document.getElementById("swOffUrl").value.trim(),
+        delete_before_paste: true
+      };
+
+      if (!payload.target_path || !payload.file_name || !payload.on_raw_url) {
+        return showToast("Target path, file name, এবং ON raw URL দিন", true);
+      }
+
+      db.ref("switches/" + id).set(payload)
+        .then(() => {
+          document.getElementById("swId").value = id;
+          showToast("Switch saved: " + id);
+        })
+        .catch(e => showToast("Switch save failed: " + e.message, true));
+    }
+
+    function fillSwitchForm(id) {
+      const s = switchesCache[id];
+      if (!s) return;
+      document.getElementById("swId").value = id;
+      document.getElementById("swTitle").value = s.title || "";
+      document.getElementById("swPath").value = s.target_path || "";
+      document.getElementById("swFileName").value = s.file_name || "";
+      document.getElementById("swOnUrl").value = s.on_raw_url || "";
+      document.getElementById("swOffUrl").value = s.off_raw_url || "";
+      showToast("Loaded " + id + " into form");
+    }
+
+    function sendCommand() {
+      if (!db) return showToast("Database ready নয়", true);
+      const token = document.getElementById("phoneSelect").value;
+      const swId = document.getElementById("cmdSwitchSelect").value;
+      const state = document.getElementById("cmdState").value;
+      const sw = switchesCache[swId];
+
+      if (!token) return showToast("কোনো Phone Token পাওয়া যায়নি", true);
+      if (!sw) return showToast("কোনো Switch সিলেক্ট করা হয়নি", true);
+
+      const rawUrl = state === "ON" ? sw.on_raw_url : (sw.off_raw_url || sw.on_raw_url);
+      const cmdId = "cmd_" + Date.now();
+
+      Promise.all([
+        db.ref(`phones/${token}/commands/${cmdId}`).set({
+          action: state === "ON" ? "paste_on" : "replace_off",
+          switch_id: swId,
+          raw_url: rawUrl,
+          target_dir: sw.target_path,
+          file_name: sw.file_name,
+          delete_old: true,
+          status: "pending",
+          created_at: Date.now()
+        }),
+        db.ref(`phones/${token}/states/${swId}`).set(state === "ON")
+      ])
+        .then(() => showToast(`Dispatched ${state} to ${token}`))
+        .catch(e => showToast("Dispatch failed: " + e.message, true));
+    }
+
+    function attachListeners() {
+      db.ref("app_config").on("value", snap => {
+        const v = snap.val() || {};
+        if (document.activeElement !== document.getElementById("cfgAppName")) {
+          document.getElementById("cfgAppName").value = v.app_name || "";
+        }
+        if (document.activeElement !== document.getElementById("cfgRedirectUrl")) {
+          document.getElementById("cfgRedirectUrl").value = v.redirect_base_url || "";
+        }
+        if (document.activeElement !== document.getElementById("cfgActivatedText")) {
+          document.getElementById("cfgActivatedText").value = v.activated_text || "";
+        }
+      }, err => showToast("Config read error: " + err.message, true));
+
+      db.ref("keys").on("value", snap => {
+        keysCache = snap.val() || {};
+        const tb = document.getElementById("keysTable");
+        tb.innerHTML = Object.entries(keysCache).map(([k, item]) => `
+          <tr>
+            <td class="mono">${escapeHtml(k)}</td>
+            <td>${escapeHtml(new Date(item.expires_at || 0).toLocaleDateString())}</td>
+            <td>${item.active ? "Active" : "Disabled"}</td>
+            <td>
+              <div class="row">
+                <button class="secondary" type="button" data-key-toggle="${escapeHtml(k)}">Toggle</button>
+                <button class="danger" type="button" data-key-del="${escapeHtml(k)}">Delete</button>
+              </div>
+            </td>
+          </tr>
+        `).join("");
+      }, err => showToast("Keys read error: " + err.message, true));
+
+      db.ref("switches").on("value", snap => {
+        switchesCache = snap.val() || {};
+        const entries = Object.entries(switchesCache);
+
+        document.getElementById("switchesTable").innerHTML = entries.map(([id, s]) => `
+          <tr>
+            <td><strong>${escapeHtml(s.title || id)}</strong><br><span class="mono">${escapeHtml(id)}</span></td>
+            <td class="mono">${escapeHtml(s.target_path || "")}<br>→ ${escapeHtml(s.file_name || "")}</td>
+            <td class="mono">ON: ${escapeHtml(s.on_raw_url || "-")}<br>OFF: ${escapeHtml(s.off_raw_url || "-")}</td>
+            <td>
+              <div class="row">
+                <button class="secondary" type="button" data-sw-edit="${escapeHtml(id)}">Edit</button>
+                <button class="danger" type="button" data-sw-del="${escapeHtml(id)}">Delete</button>
+              </div>
+            </td>
+          </tr>
+        `).join("");
+
+        const sel = document.getElementById("cmdSwitchSelect");
+        const prev = sel.value;
+        sel.innerHTML = entries.map(([id, s]) =>
+          `<option value="${escapeHtml(id)}">${escapeHtml(s.title || id)} (${escapeHtml(s.file_name || "")})</option>`
+        ).join("");
+        if (prev && switchesCache[prev]) sel.value = prev;
+      }, err => showToast("Switches read error: " + err.message, true));
+
+      db.ref("phones").on("value", snap => {
+        const v = snap.val() || {};
+        const tokens = Object.keys(v);
+        const sel = document.getElementById("phoneSelect");
+        const prev = sel.value;
+        sel.innerHTML = tokens.map(t => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`).join("");
+        if (prev && v[prev]) sel.value = prev;
+
+        document.getElementById("phonesTable").innerHTML = tokens.map(t => {
+          const p = v[t] || {};
+          const meta = p.meta || {};
+          return `
+            <tr>
+              <td class="mono">${escapeHtml(t)}</td>
+              <td>root: ${!!meta.root} | online: ${!!meta.online}</td>
+              <td>${meta.last_seen ? escapeHtml(new Date(meta.last_seen).toLocaleString()) : "-"}</td>
+              <td class="mono">${escapeHtml(JSON.stringify(p.states || {}))}</td>
+            </tr>
+          `;
+        }).join("");
+      }, err => showToast("Phones read error: " + err.message, true));
+    }
+
+    document.addEventListener("DOMContentLoaded", () => {
+      document.getElementById("btnSaveCfg").addEventListener("click", saveAppConfig);
+      document.getElementById("btnClearUrl").addEventListener("click", clearRedirectUrl);
+      document.getElementById("btnGenKey").addEventListener("click", generateKey);
+      document.getElementById("btnSaveSwitch").addEventListener("click", saveSwitch);
+      document.getElementById("btnResetSwitch").addEventListener("click", resetSwitchForm);
+      document.getElementById("btnDispatch").addEventListener("click", sendCommand);
+
+      document.addEventListener("click", (e) => {
+        const btn = e.target.closest("button");
+        if (!btn || !db) return;
+
+        if (btn.dataset.keyToggle) {
+          const k = btn.dataset.keyToggle;
+          const cur = !!(keysCache[k] && keysCache[k].active);
+          db.ref("keys/" + k + "/active").set(!cur)
+            .then(() => showToast("Key updated"))
+            .catch(err => showToast(err.message, true));
+        } else if (btn.dataset.keyDel) {
+          const k = btn.dataset.keyDel;
+          db.ref("keys/" + k).remove()
+            .then(() => showToast("Key deleted"))
+            .catch(err => showToast(err.message, true));
+        } else if (btn.dataset.swEdit) {
+          fillSwitchForm(btn.dataset.swEdit);
+        } else if (btn.dataset.swDel) {
+          const id = btn.dataset.swDel;
+          db.ref("switches/" + id).remove()
+            .then(() => showToast("Switch deleted"))
+            .catch(err => showToast(err.message, true));
+        }
+      });
+
+      if (initFirebase()) {
+        attachListeners();
+      }
+    });
+  </script>
+</body>
+</html>
